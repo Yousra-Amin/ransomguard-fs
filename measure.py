@@ -154,6 +154,11 @@ def attack_child(name, folder):
             if name == "deleteonly":
                 os.remove(p)
                 continue
+            if name == "copydelete":
+                with open(p + ".locked", "wb") as f:
+                    f.write(os.urandom(4096))
+                os.remove(p)
+                continue
             data = os.urandom(4096)
             if name == "lowentropy":
                 data = base64.b64encode(os.urandom(3072))
@@ -174,6 +179,7 @@ def attacks():
         ("lowentropy", "Overwrite with base64 text (lower entropy)"),
         ("multiproc", "10 separate processes, one file each"),
         ("deleteonly", "Delete 10 files"),
+        ("copydelete", "Write encrypted copies, delete originals"),
     ]
     stamp = int(time.time())
     rows = []
