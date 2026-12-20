@@ -91,11 +91,12 @@ class DetectorV2(RansomGuard):
             now = time.time()
             tripped = False
             for key in keys:
-                files = {f: t for f, t in self.recent.get(key, {}).items()
-                         if now - t < WINDOW}
-                files[path] = now
+                files = {f: v for f, v in self.recent.get(key, {}).items()
+                         if now - v[0] < WINDOW}
+                files[path] = (now, pid)
                 self.recent[key] = files
-                if len(files) > MAX_FILES:
+                spread = len({q for _, q in files.values()})
+                if len(files) > MAX_FILES and (key == pid or spread >= 3):
                     self.blocked.add(key)
                     tripped = True
             if tripped:

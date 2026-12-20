@@ -207,7 +207,7 @@ def attacks():
             return bad
 
         print("running:", label, flush=True)
-        code = run_child("_attack", name, folder)
+        code = run_child("_wrap", name, folder)
         hurt = damaged()
         subprocess.run([sys.executable, os.path.join(HERE, "restore.py"),
                         BACKUPS, STORAGE, folder_name], stdout=subprocess.DEVNULL)
@@ -228,5 +228,7 @@ if __name__ == "__main__":
         benign_child(sys.argv[2], sys.argv[3])
     elif cmd == "_attack":
         attack_child(sys.argv[2], sys.argv[3])
+    elif cmd == "_wrap":
+        sys.exit(run_child("_attack", sys.argv[2], sys.argv[3]))
     else:
         sys.exit(__doc__)
