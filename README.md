@@ -29,7 +29,7 @@ flowchart TD
 - **Detection:** a write is suspicious if it is at least 256 bytes and its entropy (randomness) is above 7.0 bits per byte.
 - **Blocking:** if one process makes suspicious writes to more than 5 files within 10 seconds, its further writes, truncations, deletions and renames are denied.
 - **Restore:** for each file, the oldest backup from the last 10 minutes is copied back to storage.
-
+- **Version 2 (detector_v2.py)** flags writes that turn low-randomness data into high-randomness data, ignores new files, uses a 30-second window and also groups by parent process. detector.py is the simpler first version.
 | File | Purpose |
 |---|---|
 | `passthrough.py` | Basic FUSE file system |
@@ -60,7 +60,7 @@ Terminal 1, start the file system:
 ```bash
 cd ~/ransomguard-fs
 source venv/bin/activate
-python detector.py ~/rg-test/storage ~/rg-test/mount ~/rg-test/backups
+python detector_v2.py ~/rg-test/storage ~/rg-test/mount ~/rg-test/backups
 ```
 
 Terminal 2, simulate an attack and restore the files:
@@ -74,11 +74,45 @@ python3 restore.py ~/rg-test/backups ~/rg-test/storage $victim
 
 Press `Ctrl+C` in terminal 1 to stop.
 
+
 ## Results
 
-In our test, the simulator damaged 5 files and was blocked at the next one.
+Measured with `measure.py` on WSL 2 (Ubuntu), 10 dummy files per attack, one run each.
 
-Still to be measured: restore accuracy (by file hash), false alarm rate and performance overhead.
+### Attacks
+
+| Attack | v1 blocked | v2 blocked | Files damaged (v2) | Damaged after restore |
+|---|---|---|---|---|
+| Fast random overwrite | yes | yes | 5 | 0 |
+| Slow overwrite (one file every 2.5 s) | no | yes | 5 | 0 |
+| Overwrite with base64 text | no | yes | 5 | 0 |
+| 10 separate processes | no | yes | 5 | 0 |
+| Delete 10 files | no | no | 10 | 0 |
+| Write encrypted copies, delete originals | not tested | no | 10 | 0 |
+
+Version 2 blocks four of six attacks after 5 files. Restore recovered every file in every test, including the two attacks that were not blocked.
+
+### False alarms
+
+| Normal activity | v1 | v2 |
+|---|---|---|
+| Rewrite 20 text files | no | no |
+| gzip 10 files, one process each | no | no |
+| Compress 10 files in one program | false alarm | no |
+| Copy 10 random-looking files | false alarm | no |
+
+### Performance (300 files of 20 KB)
+
+| Operation | No protection | v1 | v2 |
+|---|---|---|---|
+| Create | 0.02 s | 0.29 s | 0.80 s |
+| Read | 0.00 s | 0.07 s | 0.11 s |
+| Overwrite | 0.00 s | 0.43 s | 0.70 s |
+| Delete | 0.00 s | 0.11 s | 0.21 s |
+
+### Conclusion
+
+Backup and restore were reliable in all tests. Detection stops fast and moderately evasive attacks, but delete-based and copy-and-delete attacks are not blocked, only recoverable.
 
 ## Limitations
 
